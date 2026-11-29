@@ -1,0 +1,11 @@
+{
+  "defaultTurn": "turn_01",
+  "turns": [
+    {
+      "id": "turn_01",
+      "label": "Ход 1",
+      "date": "Начальная расстановка",
+      "path": "data/turns/turn_01"
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Интерактивная карта ВПИ</title>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+  <link rel="stylesheet" href="./css/style.css" />
+  <link rel="stylesheet" href="./css/routing.css" />
+  <link rel="stylesheet" href="./css/tablet.css" />
+</head>
+<body>
+  <div id="map"></div>
+
+  <!-- Верхняя левая панель: поиск и режимы карты -->
+  <aside id="panel-top-left" class="ui-panel">
+    <div class="panel-header">
+      <span class="panel-title">Карта мира</span>
+      <button id="btn-toggle-panel" class="icon-btn" title="Свернуть панель">▾</button>
+    </div>
+
+    <div id="panel-body" class="panel-body">
+      <div class="search-wrap">
+        <input id="search-input" type="text" placeholder="Поиск государства или города..." autocomplete="off" />
+        <div id="search-results" class="search-results hidden"></div>
+      </div>
+
+      <div class="section-label">Режим карты</div>
+      <div id="mode-switcher" class="mode-grid">
+        <button class="mode-btn active" data-mode="political">Политический</button>
+        <button class="mode-btn" data-mode="culture">Культуры</button>
+        <button class="mode-btn" data-mode="polity">Строй</button>
+        <button class="mode-btn" data-mode="physical">Физический</button>
+      </div>
+
+      <div id="legend-box" class="legend-box hidden">
+        <div class="section-label">Легенда</div>
+        <div id="legend-items" class="legend-items"></div>
+      </div>
+
+      <div class="quick-actions">
+        <button id="btn-reset-view" class="secondary-btn">Сбросить камеру</button>
+        <label class="toggle-inline">
+          <input id="chk-labels" type="checkbox" checked />
+          <span>Подписи</span>
+        </label>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Правая карточка информации по объекту -->
+  <aside id="info-card" class="ui-panel info-card hidden">
+    <div class="panel-header">
+      <div>
+        <div id="info-badge" class="info-badge"></div>
+        <h2 id="info-title" class="info-title"></h2>
+      </div>
+      <button id="btn-close-info" class="icon-btn" title="Закрыть">✕</button>
+    </div>
+    <div id="info-meta" class="info-meta"></div>
+    <div id="info-summary" class="info-summary"></div>
+    <a id="info-discord" class="discord-btn hidden" href="#" target="_blank" rel="noopener noreferrer">
+      Открыть тему в Discord ↗
+    </a>
+  </aside>
+
+  <!-- Нижняя панель хронологии ходов -->
+  <footer id="timeline-bar" class="ui-panel timeline-bar">
+    <button id="btn-turn-prev" class="icon-btn" title="Предыдущий ход">◀</button>
+    <div class="turn-select-wrap">
+      <select id="turn-select" aria-label="Выбор хода"></select>
+      <span id="turn-date" class="turn-date"></span>
+    </div>
+    <button id="btn-turn-next" class="icon-btn" title="Следующий ход">▶</button>
+  </footer>
+
+  <!-- Индикатор координат и зума -->
+  <div id="status-bar" class="status-bar">
+    <span id="status-hover">Наведите на область</span>
+    <span id="status-coords">—</span>
+  </div>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script type="module" src="./js/app.js"></script>
+  <script type="module" src="./js/routing.js"></script>
+  <script src="https://unpkg.com/lz-string@1.5.0/libs/lz-string.min.js"></script>
+  <script type="module" src="./js/tablet.js"></script>
+</body>
+</html>

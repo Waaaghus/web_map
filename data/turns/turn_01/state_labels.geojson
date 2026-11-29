@@ -1,0 +1,19 @@
+{
+"type": "FeatureCollection",
+"name": "state_labels",
+"features": [
+{ "type": "Feature", "properties": { "name": "Киклады", "tier": 2 }, "geometry": { "type": "MultiLineString", "coordinates": [ [ [ 24.5181002, 37.7488259 ], [ 24.5859442, 37.3411422 ], [ 25.0215743, 36.928379 ], [ 25.8714099, 36.7883851 ], [ 26.3934001, 36.738636 ] ] ] } },
+{ "type": "Feature", "properties": { "name": "Арголида", "tier": 1 }, "geometry": { "type": "MultiLineString", "coordinates": [ [ [ 22.0683106, 38.1730375 ], [ 22.4999732, 37.7593274 ], [ 23.130539, 37.4743912 ], [ 23.4733299, 37.452557 ], [ 23.6510733, 37.6354306 ] ] ] } },
+{ "type": "Feature", "properties": { "name": "Пилос", "tier": 1 }, "geometry": { "type": "MultiLineString", "coordinates": [ [ [ 21.2374846, 37.1763072 ], [ 21.8462955, 37.0980267 ], [ 22.2194376, 36.9997057 ] ] ] } },
+{ "type": "Feature", "properties": { "name": "Лакония", "tier": 1 }, "geometry": { "type": "MultiLineString", "coordinates": [ [ [ 22.2111401, 37.4424776 ], [ 22.3433897, 37.0364981 ], [ 22.6142368, 36.8538568 ], [ 23.3336744, 36.8403104 ] ] ] } },
+{ "type": "Feature", "properties": { "name": "Кифера", "tier": 2 }, "geometry": { "type": "MultiLineString", "coordinates": [ [ [ 22.5793229, 36.2521368 ], [ 22.835358, 36.2299507 ], [ 23.150641, 36.2214158 ], [ 23.4130241, 36.2350711 ] ] ] } },
+{ "type": "Feature", "properties": { "name": "Аркадия", "tier": 2 }, "geometry": { "type": "MultiLineString", "coordinates": [ [ [ 22.0513827, 38.0498358 ], [ 21.941351, 37.9381092 ], [ 21.943467, 37.6823348 ], [ 22.1169784, 37.4878244 ], [ 22.3476217, 37.4105503 ], [ 22.5676849, 37.4458375 ] ] ] } },
+{ "type": "Feature", "properties": { "name": "Элида", "tier": 2 }, "geometry": { "type": "MultiLineString", "coordinates": [ [ [ 20.9859802, 37.9648056 ], [ 21.2779872, 37.8646439 ], [ 21.6250101, 37.8161836 ], [ 21.9022052, 37.8145119 ] ] ] } },
+{ "type": "Feature", "properties": { "name": "Аттика", "tier": 1 }, "geometry": { "type": "MultiLineString", "coordinates": [ [ [ 23.3379063, 38.0565007 ], [ 23.8838325, 37.8044815 ], [ 24.4149467, 37.8780067 ] ] ] } },
+{ "type": "Feature", "properties": { "name": "Орхомен", "tier": 2 }, "geometry": { "type": "MultiLineString", "coordinates": [ [ [ 22.543351, 38.3474938 ], [ 22.8015021, 38.4221325 ], [ 22.9940575, 38.5910283 ], [ 23.0638853, 38.837036 ] ] ] } },
+{ "type": "Feature", "properties": { "name": "Фивы", "tier": 1 }, "geometry": { "type": "MultiLineString", "coordinates": [ [ [ 22.8734459, 38.1281096 ], [ 23.2236427, 38.1597284 ], [ 23.5622016, 38.3126361 ], [ 23.6764652, 38.465222 ] ] ] } },
+{ "type": "Feature", "properties": { "name": "Иолк", "tier": 2 }, "geometry": { "type": "MultiLineString", "coordinates": [ [ [ 22.5772069, 39.2544502 ], [ 22.7179204, 39.2954009 ], [ 23.0310874, 39.3559639 ], [ 23.444764, 39.1659151 ] ] ] } },
+{ "type": "Feature", "properties": { "name": "Саламин", "tier": 1 }, "geometry": { "type": "MultiLineString", "coordinates": [ [ [ 23.2710199, 37.8778832 ], [ 23.324581, 37.9208522 ], [ 23.4138495, 37.9278939 ], [ 23.4816935, 37.9314145 ], [ 23.5245423, 37.9194437 ], [ 23.5781034, 37.8940876 ], [ 23.6013132, 37.879997 ] ] ] } },
+{ "type": "Feature", "properties": { "name": "Лазпа", "tier": 2 }, "geometry": { "type": "MultiLineString", "coordinates": [ [ [ 25.7281341, 39.2142958 ], [ 26.0048663, 39.2613116 ], [ 26.260174, 39.2142958 ], [ 26.4137158, 39.1506361 ], [ 26.642243, 38.948204 ] ] ] } }
+]
+}

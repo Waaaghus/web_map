@@ -1,0 +1,371 @@
+/* Выпадающая панель тактического планшета */
+.tablet-panel {
+  position: fixed;
+  top: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 390px;
+  max-width: calc(100vw - 28px);
+  z-index: 11;
+  padding: 10px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.tab-tools-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+
+.tab-tool-btn {
+  padding: 6px 4px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-main);
+  font-size: 11px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  transition: all 0.15s;
+}
+
+.tab-tool-btn .t-ico {
+  font-size: 14px;
+  line-height: 1.1;
+}
+
+.tab-tool-btn:hover {
+  background: var(--bg-hover);
+}
+
+.tab-tool-btn.active {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+  color: #fff3da;
+  font-weight: 600;
+}
+
+.tab-subrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.color-swatches {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.swatch-btn {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.12s, border-color 0.12s;
+}
+
+.swatch-btn:hover {
+  transform: scale(1.12);
+}
+
+.swatch-btn.active {
+  border-color: #ffffff;
+  transform: scale(1.15);
+  box-shadow: 0 0 0 2px rgba(201, 155, 77, 0.7);
+}
+
+#tab-custom-color {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.tab-style-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.mini-pill {
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-main);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.mini-pill.active {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+  color: #fff3da;
+}
+
+.marker-picker {
+  display: flex;
+  gap: 5px;
+  padding: 6px;
+  border-radius: 7px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.marker-opt {
+  flex: 1;
+  padding: 5px 4px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-main);
+  font-size: 11px;
+  cursor: pointer;
+  text-align: center;
+}
+
+.marker-opt.active {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+  color: #fff3da;
+}
+
+.tab-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.tab-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.tab-actions-row button {
+  flex: 1;
+  min-width: 72px;
+  padding: 5px 7px;
+  font-size: 11px;
+}
+
+.tab-share-row {
+  display: flex;
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.tab-share-row button {
+  flex: 1;
+  padding: 6px 7px;
+  font-size: 11px;
+}
+
+/* Всплывающий ввод текста прямо на карте */
+.map-text-popover {
+  position: fixed;
+  z-index: 25;
+  display: flex;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 8px;
+  background: var(--bg-panel-solid);
+  border: 1px solid var(--accent);
+  box-shadow: var(--shadow);
+}
+
+.map-text-popover input {
+  width: 190px;
+  padding: 5px 8px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(0, 0, 0, 0.45);
+  color: var(--text-main);
+  font-size: 12px;
+  outline: none;
+}
+
+/* Меню выбора режима скриншота */
+.shot-menu {
+  position: fixed;
+  top: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 260px;
+  z-index: 12;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.shot-menu button {
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.shot-menu button small {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+/* Оверлей выделения области скриншота */
+.crop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  cursor: crosshair;
+  background: rgba(8, 10, 14, 0.35);
+  user-select: none;
+}
+
+.crop-hint-banner {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 14px;
+  border-radius: 8px;
+  background: var(--bg-panel-solid);
+  border: 1px solid var(--accent);
+  color: var(--text-main);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.crop-box {
+  position: fixed;
+  border: 2px dashed #f5c96b;
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 0 0 9999px rgba(8, 10, 14, 0.52);
+  pointer-events: none;
+}
+
+/* Модальное окно предпросмотра скриншота */
+.shot-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(6, 8, 12, 0.78);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.shot-modal {
+  width: 760px;
+  max-width: 95vw;
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.shot-preview-wrap {
+  padding: 12px;
+  background: #0d0f13;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+  max-height: 68vh;
+}
+
+.shot-preview-wrap img {
+  max-width: 100%;
+  max-height: 64vh;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+.shot-modal-footer {
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.shot-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.shot-btns {
+  display: flex;
+  gap: 8px;
+}
+
+.primary-btn {
+  padding: 7px 14px;
+  border-radius: 7px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #18140e;
+  font-weight: 600;
+  font-size: 12px;
+  cursor: pointer;
+  transition: filter 0.15s;
+}
+
+.primary-btn:hover {
+  filter: brightness(1.08);
+}
+
+/* Всплывающее уведомление (toast) */
+.vpi-toast {
+  position: fixed;
+  bottom: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--bg-panel-solid);
+  border: 1px solid var(--accent);
+  color: var(--text-main);
+  font-size: 12px;
+  box-shadow: var(--shadow);
+  pointer-events: none;
+  transition: opacity 0.25s;
+}
+
+/* Подсветка при перетаскивании JSON-файла на карту */
+.drop-zone-active::after {
+  content: "Отпустите .json файл плана, чтобы загрузить его на карту";
+  position: fixed;
+  inset: 16px;
+  z-index: 55;
+  border: 2px dashed var(--accent);
+  border-radius: 14px;
+  background: rgba(16, 18, 22, 0.82);
+  color: #fff3da;
+  font-size: 16px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}

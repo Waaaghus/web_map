@@ -1,0 +1,6 @@
+﻿*.tif
+*.tif.aux.xml
+*.qmd
+*.bat
+Thumbs.db
+.DS_Store
