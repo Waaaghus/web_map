@@ -1,0 +1,8 @@
+{
+  "markers": [
+    { "id": "army", "label": "Армия", "icon": "assets/markers/army.png" },
+    { "id": "fleet", "label": "Флот", "icon": "assets/markers/fleet.png" },
+    { "id": "fort", "label": "Крепость", "icon": "assets/markers/fort.png" },
+    { "id": "battle", "label": "Битва", "icon": "assets/markers/battle.png" }
+  ]
+}

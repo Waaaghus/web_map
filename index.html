@@ -12,6 +12,11 @@
 <body>
   <div id="map"></div>
 
+  <!-- Кнопка возврата интерфейса в режиме «Чистый экран» -->
+  <button id="btn-restore-ui" class="restore-ui-btn hidden" title="Показать интерфейс (клавиша H)">
+    👁 Показать UI
+  </button>
+
   <!-- Верхняя левая панель: поиск и режимы карты -->
   <aside id="panel-top-left" class="ui-panel">
     <div class="panel-header">
@@ -39,7 +44,7 @@
       </div>
 
       <div class="quick-actions">
-        <button id="btn-reset-view" class="secondary-btn">Сбросить камеру</button>
+        <button id="btn-reset-view" class="secondary-btn">Сброс камеры</button>
         <label class="toggle-inline">
           <input id="chk-labels" type="checkbox" checked />
           <span>Подписи</span>
@@ -81,9 +86,9 @@
   </div>
 
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="https://unpkg.com/lz-string@1.5.0/libs/lz-string.min.js"></script>
   <script type="module" src="./js/app.js"></script>
   <script type="module" src="./js/routing.js"></script>
-  <script src="https://unpkg.com/lz-string@1.5.0/libs/lz-string.min.js"></script>
   <script type="module" src="./js/tablet.js"></script>
 </body>
 </html>

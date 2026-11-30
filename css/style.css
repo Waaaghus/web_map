@@ -1,14 +1,14 @@
 :root {
-  --bg-panel: rgba(20, 22, 26, 0.88);
-  --bg-panel-solid: #181a1f;
+  --bg-panel: rgba(18, 20, 24, 0.88);
+  --bg-panel-solid: #16181d;
   --bg-hover: rgba(255, 255, 255, 0.08);
-  --border-panel: rgba(218, 198, 162, 0.22);
+  --border-panel: rgba(218, 198, 162, 0.2);
   --text-main: #ede6d8;
-  --text-muted: #a9a192;
+  --text-muted: #a39b8c;
   --accent: #c99b4d;
   --accent-bg: rgba(201, 155, 77, 0.2);
-  --radius: 10px;
-  --shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  --radius: 8px;
+  --shadow: 0 6px 20px rgba(0, 0, 0, 0.42);
 }
 
 * {
@@ -24,7 +24,7 @@ html, body {
   background: #102438;
   color: var(--text-main);
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
-  font-size: 13px;
+  font-size: 11.5px;
 }
 
 #map {
@@ -38,12 +38,42 @@ html, body {
   display: none !important;
 }
 
+/* Режим полного скрытия UI */
+body.ui-hidden .ui-panel,
+body.ui-hidden .status-bar,
+body.ui-hidden .maplibregl-ctrl-bottom-right,
+body.ui-hidden .map-text-popover {
+  display: none !important;
+}
+
+.restore-ui-btn {
+  position: fixed;
+  top: 10px;
+  right: 10px;
+  z-index: 35;
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border-panel);
+  background: rgba(18, 20, 24, 0.65);
+  backdrop-filter: blur(6px);
+  color: var(--text-main);
+  font-size: 11px;
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity 0.15s, border-color 0.15s;
+}
+
+.restore-ui-btn:hover {
+  opacity: 1;
+  border-color: var(--accent);
+}
+
 .ui-panel {
   position: fixed;
   z-index: 10;
   background: var(--bg-panel);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border: 1px solid var(--border-panel);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
@@ -53,8 +83,8 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 10px 12px;
+  gap: 8px;
+  padding: 6px 9px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
@@ -62,17 +92,18 @@ html, body {
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  font-size: 12px;
+  font-size: 10.5px;
   color: var(--accent);
 }
 
 .icon-btn {
-  width: 26px;
-  height: 26px;
-  border-radius: 6px;
+  width: 21px;
+  height: 21px;
+  border-radius: 5px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: transparent;
   color: var(--text-main);
+  font-size: 11px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -92,16 +123,16 @@ html, body {
 
 /* Левая панель */
 #panel-top-left {
-  top: 14px;
-  left: 14px;
-  width: 270px;
+  top: 10px;
+  left: 10px;
+  width: 215px;
 }
 
 .panel-body {
-  padding: 10px 12px 12px;
+  padding: 7px 9px 9px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 7px;
 }
 
 .panel-body.collapsed {
@@ -114,13 +145,13 @@ html, body {
 
 #search-input {
   width: 100%;
-  padding: 7px 10px;
-  border-radius: 7px;
+  padding: 5px 8px;
+  border-radius: 6px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(0, 0, 0, 0.35);
   color: var(--text-main);
   outline: none;
-  font-size: 13px;
+  font-size: 11.5px;
 }
 
 #search-input:focus {
@@ -129,24 +160,25 @@ html, body {
 
 .search-results {
   position: absolute;
-  top: calc(100% + 4px);
+  top: calc(100% + 3px);
   left: 0;
   right: 0;
-  max-height: 220px;
+  max-height: 180px;
   overflow-y: auto;
   background: var(--bg-panel-solid);
   border: 1px solid var(--border-panel);
-  border-radius: 8px;
+  border-radius: 6px;
   box-shadow: var(--shadow);
   z-index: 30;
 }
 
 .search-item {
-  padding: 7px 10px;
+  padding: 5px 8px;
   cursor: pointer;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  font-size: 11.5px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
 }
 
@@ -156,11 +188,11 @@ html, body {
 
 .search-item small {
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 10px;
 }
 
 .section-label {
-  font-size: 11px;
+  font-size: 9.5px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--text-muted);
@@ -169,17 +201,17 @@ html, body {
 .mode-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  gap: 4px;
 }
 
 .mode-btn {
-  padding: 7px 8px;
-  border-radius: 7px;
+  padding: 5px 6px;
+  border-radius: 5px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.03);
   color: var(--text-main);
   cursor: pointer;
-  font-size: 12px;
+  font-size: 11px;
   transition: all 0.15s;
 }
 
@@ -197,30 +229,30 @@ html, body {
 .legend-box {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding-top: 6px;
+  gap: 4px;
+  padding-top: 5px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .legend-items {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  max-height: 150px;
+  gap: 3px;
+  max-height: 120px;
   overflow-y: auto;
 }
 
 .legend-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 12px;
+  gap: 6px;
+  font-size: 11px;
 }
 
 .legend-swatch {
-  width: 14px;
-  height: 14px;
-  border-radius: 3px;
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
   border: 1px solid rgba(255, 255, 255, 0.25);
   flex-shrink: 0;
 }
@@ -229,18 +261,18 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   padding-top: 4px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .secondary-btn {
-  padding: 6px 10px;
-  border-radius: 6px;
+  padding: 4px 8px;
+  border-radius: 5px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-main);
-  font-size: 12px;
+  font-size: 11px;
   cursor: pointer;
 }
 
@@ -252,8 +284,8 @@ html, body {
 .toggle-inline {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
+  gap: 5px;
+  font-size: 11px;
   color: var(--text-muted);
   cursor: pointer;
   user-select: none;
@@ -261,36 +293,36 @@ html, body {
 
 /* Правая карточка объекта */
 .info-card {
-  top: 14px;
-  right: 14px;
-  width: 310px;
-  max-height: calc(100vh - 96px);
+  top: 10px;
+  right: 10px;
+  width: 255px;
+  max-height: calc(100vh - 80px);
   display: flex;
   flex-direction: column;
 }
 
 .info-badge {
-  font-size: 10px;
+  font-size: 9px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--accent);
-  margin-bottom: 2px;
+  margin-bottom: 1px;
 }
 
 .info-title {
   margin: 0;
-  font-size: 16px;
+  font-size: 13.5px;
   font-weight: 600;
   line-height: 1.25;
 }
 
 .info-meta {
-  padding: 10px 12px;
+  padding: 7px 9px;
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 5px 12px;
+  gap: 3px 10px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  font-size: 12px;
+  font-size: 11px;
 }
 
 .meta-key {
@@ -303,23 +335,24 @@ html, body {
 }
 
 .info-summary {
-  padding: 12px;
-  line-height: 1.5;
+  padding: 9px;
+  line-height: 1.45;
+  font-size: 11.5px;
   color: #ddd5c7;
   overflow-y: auto;
   white-space: pre-line;
 }
 
 .discord-btn {
-  margin: 0 12px 12px;
-  padding: 8px 12px;
+  margin: 0 9px 9px;
+  padding: 6px 10px;
   text-align: center;
-  border-radius: 7px;
+  border-radius: 6px;
   background: #5865f2;
   color: #ffffff;
   text-decoration: none;
   font-weight: 600;
-  font-size: 12px;
+  font-size: 11px;
   transition: filter 0.15s;
 }
 
@@ -329,51 +362,51 @@ html, body {
 
 /* Нижний таймлайн */
 .timeline-bar {
-  bottom: 14px;
+  bottom: 10px;
   left: 50%;
   transform: translateX(-50%);
-  padding: 6px 10px;
+  padding: 4px 8px;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .turn-select-wrap {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 #turn-select {
   background: rgba(0, 0, 0, 0.35);
   color: var(--text-main);
   border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 6px;
-  padding: 4px 8px;
-  font-size: 13px;
+  border-radius: 5px;
+  padding: 3px 6px;
+  font-size: 11.5px;
   font-weight: 600;
   outline: none;
 }
 
 .turn-date {
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 11px;
 }
 
 /* Статус-бар внизу слева */
 .status-bar {
   position: fixed;
-  bottom: 14px;
-  left: 14px;
+  bottom: 10px;
+  left: 10px;
   z-index: 9;
   display: flex;
-  gap: 12px;
-  padding: 5px 10px;
-  border-radius: 7px;
-  background: rgba(20, 22, 26, 0.78);
+  gap: 10px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(18, 20, 24, 0.78);
   border: 1px solid rgba(255, 255, 255, 0.1);
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 10.5px;
   pointer-events: none;
 }
 
@@ -382,15 +415,20 @@ html, body {
   font-weight: 500;
 }
 
-/* Подгонка стандартного контрола масштаба MapLibre */
+/* Контролы MapLibre */
 .maplibregl-ctrl-bottom-right {
-  bottom: 12px;
-  right: 12px;
+  bottom: 8px;
+  right: 8px;
 }
 
 .maplibregl-ctrl-group {
   background: var(--bg-panel) !important;
   border: 1px solid var(--border-panel) !important;
+}
+
+.maplibregl-ctrl-group button {
+  width: 24px !important;
+  height: 24px !important;
 }
 
 .maplibregl-ctrl-group button span {
