@@ -22,7 +22,7 @@ const TOOLS = [
   { id: 'arrow', icon: '↗️', label: 'Стрелка', hint: 'Зажмите ЛКМ и проведите свободную стрелку наступления.' },
   { id: 'line', icon: '📏', label: 'Ломаная', hint: 'Кликайте точки ломаной. Двойной клик или Enter — завершить.' },
   { id: 'polygon', icon: '⬠', label: 'Зона', hint: 'Кликайте углы зоны/котла. Двойной клик или Enter — замкнуть.' },
-  { id: 'marker', icon: '🚩', label: 'Маркер', hint: 'Выберите обозначение ниже и кликните по карте.' },
+  { id: 'marker', icon: '🚩', label: 'Маркер', hint: 'Выберите обозначение и цвет, затем кликните по карте.' },
   { id: 'text', icon: '🔤', label: 'Текст', hint: 'Кликните на карту, введите подпись и нажмите Enter.' },
   { id: 'eraser', icon: '🧹', label: 'Ластик', hint: 'Зажмите ЛКМ и проведите линию по объектам, которые нужно стереть.' }
 ];
@@ -34,7 +34,7 @@ const tabState = {
   width: 3.5,
   markers: [...DEFAULT_MARKERS],
   markerKind: 'army',
-  markerPreviews: {},
+  markerBaseCanvases: {}, // исходные силуэты 64x64 для перекраски
   visible: true,
   items: [],
   undoStack: [],
@@ -248,65 +248,46 @@ function doesStrokeIntersectItem(map, eraserPts, item) {
   return false;
 }
 
-/* ==================== Иконки и кастомные маркеры ==================== */
+/* ==================== Иконки и динамическая перекраска маркеров ==================== */
 
 function buildBuiltinMarkerCanvas(kind) {
-  const s = 56;
+  const s = 64;
   const c = document.createElement('canvas');
   c.width = s; c.height = s;
   const ctx = c.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = '#ffffff';
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
+  ctx.lineWidth = 5;
 
   if (kind === 'army') {
-    ctx.fillStyle = '#7f1d1d';
-    ctx.strokeStyle = '#f8fafc';
-    ctx.lineWidth = 3;
-    ctx.fillRect(10, 15, 36, 26);
-    ctx.strokeRect(10, 15, 36, 26);
+    ctx.strokeRect(10, 16, 44, 32);
     ctx.beginPath();
-    ctx.moveTo(10, 15); ctx.lineTo(46, 41);
-    ctx.moveTo(46, 15); ctx.lineTo(10, 41);
+    ctx.moveTo(10, 16); ctx.lineTo(54, 48);
+    ctx.moveTo(54, 16); ctx.lineTo(10, 48);
     ctx.stroke();
   } else if (kind === 'fleet') {
     ctx.beginPath();
-    ctx.arc(28, 28, 20, 0, Math.PI * 2);
-    ctx.fillStyle = '#0c4a6e';
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = '#f8fafc';
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(28, 17, 3.5, 0, Math.PI * 2);
-    ctx.moveTo(28, 21); ctx.lineTo(28, 39);
-    ctx.moveTo(21, 25); ctx.lineTo(35, 25);
-    ctx.moveTo(18, 33); ctx.quadraticCurveTo(28, 43, 38, 33);
+    ctx.arc(32, 16, 5, 0, Math.PI * 2);
+    ctx.moveTo(32, 21); ctx.lineTo(32, 50);
+    ctx.moveTo(20, 28); ctx.lineTo(44, 28);
+    ctx.moveTo(14, 39); ctx.quadraticCurveTo(32, 58, 50, 39);
     ctx.stroke();
   } else if (kind === 'fort') {
-    ctx.fillStyle = '#3f3b37';
-    ctx.strokeStyle = '#f8fafc';
-    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(14, 42); ctx.lineTo(14, 16); ctx.lineTo(20, 16);
-    ctx.lineTo(20, 21); ctx.lineTo(25, 21); ctx.lineTo(25, 16);
-    ctx.lineTo(31, 16); ctx.lineTo(31, 21); ctx.lineTo(36, 21);
-    ctx.lineTo(36, 16); ctx.lineTo(42, 16); ctx.lineTo(42, 42);
+    ctx.moveTo(14, 52); ctx.lineTo(14, 16); ctx.lineTo(22, 16);
+    ctx.lineTo(22, 24); ctx.lineTo(28, 24); ctx.lineTo(28, 16);
+    ctx.lineTo(36, 16); ctx.lineTo(36, 24); ctx.lineTo(42, 24);
+    ctx.lineTo(42, 16); ctx.lineTo(50, 16); ctx.lineTo(50, 52);
     ctx.closePath();
     ctx.fill();
-    ctx.stroke();
   } else {
     ctx.beginPath();
-    ctx.arc(28, 28, 20, 0, Math.PI * 2);
-    ctx.fillStyle = '#9a3412';
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = '#f8fafc';
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(17, 17); ctx.lineTo(39, 39);
-    ctx.moveTo(39, 17); ctx.lineTo(17, 39);
-    ctx.moveTo(15, 23); ctx.lineTo(23, 15);
-    ctx.moveTo(41, 23); ctx.lineTo(33, 15);
+    ctx.moveTo(14, 14); ctx.lineTo(50, 50);
+    ctx.moveTo(50, 14); ctx.lineTo(14, 50);
+    ctx.moveTo(12, 24); ctx.lineTo(24, 12);
+    ctx.moveTo(52, 24); ctx.lineTo(40, 12);
     ctx.stroke();
   }
 
@@ -320,6 +301,55 @@ function loadImageElement(url) {
     img.onload = () => resolve(img);
     img.onerror = reject;
     img.src = url;
+  });
+}
+
+function createTintedMarkerCanvas(kind, color) {
+  const base = tabState.markerBaseCanvases[kind];
+  const s = 64;
+  const pad = 4;
+  const c = document.createElement('canvas');
+  c.width = s; c.height = s;
+  const ctx = c.getContext('2d');
+  if (!base) return c;
+
+  const tinted = document.createElement('canvas');
+  tinted.width = s; tinted.height = s;
+  const tctx = tinted.getContext('2d');
+  tctx.drawImage(base, pad, pad, s - pad * 2, s - pad * 2);
+  tctx.globalCompositeOperation = 'source-in';
+  tctx.fillStyle = color || COLORS[0];
+  tctx.fillRect(0, 0, s, s);
+
+  ctx.shadowColor = 'rgba(12, 14, 18, 0.85)';
+  ctx.shadowBlur = 3;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 1;
+  ctx.drawImage(tinted, 0, 0);
+
+  return c;
+}
+
+function ensureTintedMarkerImage(map, kind, color) {
+  const safeColor = (color || COLORS[0]).toLowerCase();
+  const imgId = `tab-marker-${kind}-${safeColor}`;
+  if (!map.hasImage(imgId)) {
+    const c = createTintedMarkerCanvas(kind, safeColor);
+    const data = c.getContext('2d').getImageData(0, 0, c.width, c.height);
+    map.addImage(imgId, { width: c.width, height: c.height, data: new Uint8Array(data.data.buffer) }, { pixelRatio: 2 });
+  }
+  return imgId;
+}
+
+function refreshMarkerPickerPreviews() {
+  const picker = document.getElementById('marker-picker');
+  if (!picker) return;
+  picker.querySelectorAll('.marker-opt').forEach(btn => {
+    const kind = btn.dataset.mkind;
+    const img = btn.querySelector('img');
+    if (img && tabState.markerBaseCanvases[kind]) {
+      img.src = createTintedMarkerCanvas(kind, tabState.color).toDataURL('image/png');
+    }
   });
 }
 
@@ -342,9 +372,8 @@ async function registerTabletIcons(map) {
     map.addImage('tab-arrow-head', { width: s, height: s, data: new Uint8Array(img.data.buffer) }, { sdf: true, pixelRatio: 2 });
   }
 
-  // 2. Маркеры из data/markers.json (сохраняя пропорции твоих PNG)
+  // 2. Загружаем базовые силуэты маркеров из data/markers.json
   for (const m of tabState.markers) {
-    const imageName = `tab-marker-${m.id}`;
     let loaded = false;
 
     if (m.icon) {
@@ -359,11 +388,7 @@ async function registerTabletIcons(map) {
         const w = imgEl.width * scale;
         const h = imgEl.height * scale;
         ctx.drawImage(imgEl, (s - w) / 2, (s - h) / 2, w, h);
-        const data = ctx.getImageData(0, 0, s, s);
-        if (!map.hasImage(imageName)) {
-          map.addImage(imageName, { width: s, height: s, data: new Uint8Array(data.data.buffer) }, { pixelRatio: 2 });
-        }
-        tabState.markerPreviews[m.id] = c.toDataURL('image/png');
+        tabState.markerBaseCanvases[m.id] = c;
         loaded = true;
       } catch (e) {
         console.warn(`Не удалось загрузить иконку ${m.icon}, используется встроенная:`, e);
@@ -371,12 +396,7 @@ async function registerTabletIcons(map) {
     }
 
     if (!loaded) {
-      const c = buildBuiltinMarkerCanvas(m.id);
-      const data = c.getContext('2d').getImageData(0, 0, c.width, c.height);
-      if (!map.hasImage(imageName)) {
-        map.addImage(imageName, { width: c.width, height: c.height, data: new Uint8Array(data.data.buffer) }, { pixelRatio: 2 });
-      }
-      tabState.markerPreviews[m.id] = c.toDataURL('image/png');
+      tabState.markerBaseCanvases[m.id] = buildBuiltinMarkerCanvas(m.id);
     }
   }
 }
@@ -396,7 +416,6 @@ function ensureTabletLayers(map) {
   map.addSource('vpi-tab-preview', { type: 'geojson', data: empty });
   map.addSource('vpi-tab-preview-head', { type: 'geojson', data: empty });
 
-  // Полупрозрачные зоны / котлы
   map.addLayer({
     id: 'vpi-tab-poly-fill',
     type: 'fill',
@@ -419,7 +438,6 @@ function ensureTabletLayers(map) {
     }
   });
 
-  // Линии (кисть, свободная стрелка, ломаная)
   map.addLayer({
     id: 'vpi-tab-lines-layer',
     type: 'line',
@@ -432,7 +450,6 @@ function ensureTabletLayers(map) {
     }
   });
 
-  // Наконечники стрелок
   map.addLayer({
     id: 'vpi-tab-heads-layer',
     type: 'symbol',
@@ -452,20 +469,18 @@ function ensureTabletLayers(map) {
     }
   });
 
-  // Тактические маркеры
   map.addLayer({
     id: 'vpi-tab-markers-layer',
     type: 'symbol',
     source: 'vpi-tab-markers',
     layout: {
-      'icon-image': ['concat', 'tab-marker-', ['get', 'kind']],
+      'icon-image': ['get', 'iconName'],
       'icon-size': 1.0,
       'icon-allow-overlap': true,
       'icon-ignore-placement': true
     }
   });
 
-  // Текстовые заметки на карте
   map.addLayer({
     id: 'vpi-tab-texts-layer',
     type: 'symbol',
@@ -484,7 +499,6 @@ function ensureTabletLayers(map) {
     }
   });
 
-  // Живой предпросмотр при рисовании и росчерке ластика
   map.addLayer({
     id: 'vpi-tab-preview-layer',
     type: 'line',
@@ -540,7 +554,7 @@ function renderTabletLayers() {
   for (const item of tabState.items) {
     const props = {
       id: item.id,
-      color: item.color || '#e0483e',
+      color: item.color || COLORS[0],
       width: item.width || 3.5
     };
 
@@ -576,9 +590,10 @@ function renderTabletLayers() {
       });
     } else if (item.type === 'marker' && item.coord) {
       const validKind = tabState.markers.some(m => m.id === item.kind) ? item.kind : tabState.markers[0].id;
+      const iconName = ensureTintedMarkerImage(map, validKind, props.color);
       markers.push({
         type: 'Feature',
-        properties: { id: item.id, kind: validKind },
+        properties: { id: item.id, iconName },
         geometry: { type: 'Point', coordinates: item.coord }
       });
     } else if (item.type === 'text' && item.coord && item.text) {
@@ -853,7 +868,7 @@ function checkUrlHashPlan() {
     tabState.items = compact.map((c, idx) => ({
       id: Date.now() + idx,
       type: c.t,
-      color: c.c,
+      color: c.c || COLORS[0],
       width: c.w || 3.5,
       kind: c.k,
       text: c.txt,
@@ -1084,7 +1099,6 @@ function mountTabletUI() {
   btnHideUi.addEventListener('click', () => setUiHidden(true));
   document.getElementById('btn-restore-ui')?.addEventListener('click', () => setUiHidden(false));
 
-  // Панель тактического планшета
   const panel = document.createElement('section');
   panel.id = 'tablet-panel';
   panel.className = 'ui-panel tablet-panel hidden';
@@ -1116,7 +1130,7 @@ function mountTabletUI() {
     <div id="marker-picker" class="marker-picker hidden">
       ${tabState.markers.map((m, i) => `
         <button class="marker-opt ${i === 0 ? 'active' : ''}" data-mkind="${m.id}">
-          <img src="${tabState.markerPreviews[m.id] || ''}" alt="${m.label}" />
+          <img src="" alt="${m.label}" />
           <span>${m.label}</span>
         </button>
       `).join('')}
@@ -1142,8 +1156,8 @@ function mountTabletUI() {
     </div>
   `;
   document.body.appendChild(panel);
+  refreshMarkerPickerPreviews();
 
-  // Меню скриншотов
   const shotMenu = document.createElement('div');
   shotMenu.id = 'shot-menu';
   shotMenu.className = 'ui-panel shot-menu hidden';
@@ -1211,7 +1225,6 @@ function mountTabletUI() {
     startCropScreenshot();
   });
 
-  // Выбор инструмента
   panel.querySelectorAll('.tab-tool-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       tabState.tool = btn.dataset.ttool;
@@ -1224,21 +1237,21 @@ function mountTabletUI() {
     });
   });
 
-  // Выбор цвета
   const customColor = document.getElementById('tab-custom-color');
   panel.querySelectorAll('.swatch-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       tabState.color = btn.dataset.color;
       customColor.value = tabState.color;
       panel.querySelectorAll('.swatch-btn').forEach(b => b.classList.toggle('active', b === btn));
+      refreshMarkerPickerPreviews();
     });
   });
   customColor.addEventListener('input', (e) => {
     tabState.color = e.target.value;
     panel.querySelectorAll('.swatch-btn').forEach(b => b.classList.remove('active'));
+    refreshMarkerPickerPreviews();
   });
 
-  // Толщина
   panel.querySelectorAll('[data-width]').forEach(btn => {
     btn.addEventListener('click', () => {
       tabState.width = Number(btn.dataset.width);
@@ -1246,7 +1259,6 @@ function mountTabletUI() {
     });
   });
 
-  // Выбор маркера
   panel.querySelectorAll('.marker-opt').forEach(btn => {
     btn.addEventListener('click', () => {
       tabState.markerKind = btn.dataset.mkind;
@@ -1254,7 +1266,6 @@ function mountTabletUI() {
     });
   });
 
-  // Действия
   document.getElementById('btn-tab-undo').addEventListener('click', undo);
   document.getElementById('btn-tab-redo').addEventListener('click', redo);
   document.getElementById('btn-tab-clear').addEventListener('click', () => {
@@ -1271,7 +1282,6 @@ function mountTabletUI() {
     renderTabletLayers();
   });
 
-  // Экспорт / Импорт / Ссылка
   document.getElementById('btn-tab-link').addEventListener('click', copyShareLink);
   document.getElementById('btn-tab-export').addEventListener('click', exportPlanJson);
 
@@ -1284,7 +1294,6 @@ function mountTabletUI() {
     }
   });
 
-  // Drag & Drop .json прямо на окно карты
   window.addEventListener('dragover', (e) => {
     if (e.dataTransfer?.types?.includes('Files')) {
       e.preventDefault();
@@ -1303,7 +1312,6 @@ function mountTabletUI() {
     }
   });
 
-  // Горячие клавиши через e.code (работает и на RU, и на EN раскладке)
   window.addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
 
@@ -1415,6 +1423,7 @@ function setupCanvasDrawing(map) {
         id: Date.now() + Math.random(),
         type: 'marker',
         kind: tabState.markerKind,
+        color: tabState.color,
         coord: pt
       });
       saveToStorage();

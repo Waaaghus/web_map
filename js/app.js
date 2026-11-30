@@ -796,7 +796,7 @@ async function init() {
     fitBoundsOptions: { padding: 10 },
     maxBounds: appState.bounds,
     minZoom: 7,
-    maxZoom: 12,
+    maxZoom: 11,
     dragRotate: false,
     pitchWithRotate: false,
     preserveDrawingBuffer: true
