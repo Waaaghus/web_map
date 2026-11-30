@@ -10,22 +10,21 @@ const COLORS = [
   '#1e293b'  // тёмный
 ];
 
-const MARKER_TYPES = [
-  { id: 'army', label: '⚔️ Армия' },
-  { id: 'fleet', label: '⚓ Флот' },
-  { id: 'fort', label: '🏰 Крепость' },
-  { id: 'battle', label: '💥 Битва' }
+const DEFAULT_MARKERS = [
+  { id: 'army', label: 'Армия', icon: '' },
+  { id: 'fleet', label: 'Флот', icon: '' },
+  { id: 'fort', label: 'Крепость', icon: '' },
+  { id: 'battle', label: 'Битва', icon: '' }
 ];
 
 const TOOLS = [
-  { id: 'brush', icon: '✏️', label: 'Кисть', hint: 'Зажмите левую кнопку мыши и рисуйте свободную линию.' },
-  { id: 'arrow', icon: '↗️', label: 'Стрелка', hint: 'Кликните начало стрелки, затем кликните остриё.' },
-  { id: 'curved_arrow', icon: '↪️', label: 'Дуга', hint: '3 клика: 1) начало → 2) точка изгиба → 3) остриё стрелки.' },
-  { id: 'line', icon: '📏', label: 'Фронт', hint: 'Кликайте точки линии фронта. Двойной клик или Enter — завершить.' },
+  { id: 'brush', icon: '✏️', label: 'Кисть', hint: 'Зажмите ЛКМ и рисуйте свободную линию.' },
+  { id: 'arrow', icon: '↗️', label: 'Стрелка', hint: 'Зажмите ЛКМ и проведите свободную стрелку наступления.' },
+  { id: 'line', icon: '📏', label: 'Ломаная', hint: 'Кликайте точки ломаной. Двойной клик или Enter — завершить.' },
   { id: 'polygon', icon: '⬠', label: 'Зона', hint: 'Кликайте углы зоны/котла. Двойной клик или Enter — замкнуть.' },
-  { id: 'marker', icon: '🚩', label: 'Маркер', hint: 'Выберите тип значка ниже и кликните по карте.' },
+  { id: 'marker', icon: '🚩', label: 'Маркер', hint: 'Выберите обозначение ниже и кликните по карте.' },
   { id: 'text', icon: '🔤', label: 'Текст', hint: 'Кликните на карту, введите подпись и нажмите Enter.' },
-  { id: 'eraser', icon: '🧹', label: 'Ластик', hint: 'Кликните по любому нарисованному элементу, чтобы удалить его.' }
+  { id: 'eraser', icon: '🧹', label: 'Ластик', hint: 'Зажмите ЛКМ и проведите линию по объектам, которые нужно стереть.' }
 ];
 
 const tabState = {
@@ -33,22 +32,25 @@ const tabState = {
   tool: 'arrow',
   color: COLORS[0],
   width: 3.5,
-  dashed: false,
+  markers: [...DEFAULT_MARKERS],
   markerKind: 'army',
+  markerPreviews: {},
   visible: true,
-  items: [],     // текущие объекты планшета
-  undoStack: [], // снимки для Ctrl+Z
-  redoStack: [], // снимки для Ctrl+Y
-  draftPts: [],  // точки в процессе рисования
+  items: [],
+  undoStack: [],
+  redoStack: [],
+  draftPts: [],
   cursorLngLat: null,
-  isFreehandDown: false,
+  isDraggingStroke: false,
+  eraserSnapshot: null,
+  eraserChanged: false,
   map: null,
   layersReady: false
 };
 
 /* ========================= Уведомления и сохранение ========================= */
 
-function showToast(msg, ms = 2600) {
+function showToast(msg, ms = 2400) {
   let el = document.getElementById('vpi-toast');
   if (!el) {
     el = document.createElement('div');
@@ -83,19 +85,25 @@ function loadFromStorage() {
   }
 }
 
-function pushHistory() {
-  tabState.undoStack.push(JSON.stringify(tabState.items));
-  if (tabState.undoStack.length > 50) tabState.undoStack.shift();
+function pushHistory(snapshotStr = null) {
+  tabState.undoStack.push(snapshotStr ?? JSON.stringify(tabState.items));
+  if (tabState.undoStack.length > 60) tabState.undoStack.shift();
   tabState.redoStack = [];
 }
 
 function undo() {
+  if (tabState.draftPts.length > 0 && !tabState.isDraggingStroke) {
+    tabState.draftPts.pop();
+    renderDraftPreview();
+    return;
+  }
   if (!tabState.undoStack.length) return;
   tabState.redoStack.push(JSON.stringify(tabState.items));
   tabState.items = JSON.parse(tabState.undoStack.pop());
   tabState.draftPts = [];
   saveToStorage();
   renderTabletLayers();
+  showToast('Действие отменено', 1100);
 }
 
 function redo() {
@@ -105,34 +113,30 @@ function redo() {
   tabState.draftPts = [];
   saveToStorage();
   renderTabletLayers();
+  showToast('Действие возвращено', 1100);
 }
 
-/* ========================= Геометрия стрелок и дуг ========================= */
+/* ========================= Геометрия и пересечения ========================= */
 
-function quadraticBezier(p0, p1, p2, steps = 28) {
-  const out = [];
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    const mt = 1 - t;
-    const lng = mt * mt * p0[0] + 2 * mt * t * p1[0] + t * t * p2[0];
-    const lat = mt * mt * p0[1] + 2 * mt * t * p1[1] + t * t * p2[1];
-    out.push([lng, lat]);
+function computeArrowBearingFromPath(map, coords) {
+  if (!coords || coords.length < 2) return 0;
+  const tipLngLat = coords[coords.length - 1];
+  const tipPx = map.project(tipLngLat);
+
+  let refPx = map.project(coords[coords.length - 2]);
+  for (let i = coords.length - 2; i >= 0; i--) {
+    const p = map.project(coords[i]);
+    refPx = p;
+    if (Math.hypot(tipPx.x - p.x, tipPx.y - p.y) >= 14) break;
   }
-  return out;
-}
 
-// Угол направления наконечника стрелки (0° = север, 90° = восток) в экранных координатах карты
-function computeArrowBearing(map, fromLngLat, toLngLat) {
-  const p1 = map.project(fromLngLat);
-  const p2 = map.project(toLngLat);
-  const dx = p2.x - p1.x;
-  const dy = p2.y - p1.y;
+  const dx = tipPx.x - refPx.x;
+  const dy = tipPx.y - refPx.y;
   if (Math.hypot(dx, dy) < 0.5) return 0;
   return (Math.atan2(dx, -dy) * 180) / Math.PI;
 }
 
-// Упрощение свободной кисти (алгоритм Рамера-Дугласа-Пекера), чтобы экономить место в URL/JSON
-function simplifyCoords(pts, tolerance = 0.0012) {
+function simplifyCoords(pts, tolerance = 0.001) {
   if (pts.length <= 2) return pts;
   let maxDist = 0;
   let index = 0;
@@ -165,10 +169,162 @@ function simplifyCoords(pts, tolerance = 0.0012) {
   return [pts[0], pts[pts.length - 1]];
 }
 
-/* ==================== Иконки и слои MapLibre для планшета ==================== */
+function pointToSegmentDist(p, a, b) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq === 0) return Math.hypot(p.x - a.x, p.y - a.y);
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq));
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
 
-function registerTabletIcons(map) {
-  // 1. Наконечник стрелки (SDF — красится в любой цвет через icon-color)
+function segmentsDist(a, b, c, d) {
+  const ccw = (p1, p2, p3) => (p3.y - p1.y) * (p2.x - p1.x) > (p2.y - p1.y) * (p3.x - p1.x);
+  if (ccw(a, c, d) !== ccw(b, c, d) && ccw(a, b, c) !== ccw(a, b, d)) return 0;
+  return Math.min(
+    pointToSegmentDist(a, c, d),
+    pointToSegmentDist(b, c, d),
+    pointToSegmentDist(c, a, b),
+    pointToSegmentDist(d, a, b)
+  );
+}
+
+function pointInPolygonPx(pt, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i].x, yi = ring[i].y;
+    const xj = ring[j].x, yj = ring[j].y;
+    const intersect = ((yi > pt.y) !== (yj > pt.y)) &&
+      (pt.x < ((xj - xi) * (pt.y - yi)) / (yj - yi + 1e-9) + xi);
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+function doesStrokeIntersectItem(map, eraserPts, item) {
+  if (!eraserPts.length) return false;
+  const ePx = eraserPts.map(ll => map.project(ll));
+  const eSegs = [];
+  if (ePx.length === 1) {
+    eSegs.push([ePx[0], ePx[0]]);
+  } else {
+    for (let i = 0; i < ePx.length - 1; i++) eSegs.push([ePx[i], ePx[i + 1]]);
+  }
+
+  const hitRadius = Math.max(7, (item.width || 3.5) + 4);
+
+  if (item.type === 'marker' && item.coord) {
+    const c = map.project(item.coord);
+    return eSegs.some(([a, b]) => pointToSegmentDist(c, a, b) <= 18);
+  }
+
+  if (item.type === 'text' && item.coord) {
+    const c = map.project(item.coord);
+    return eSegs.some(([a, b]) => pointToSegmentDist(c, a, b) <= 22);
+  }
+
+  if ((item.type === 'brush' || item.type === 'arrow' || item.type === 'line') && item.coords?.length >= 2) {
+    const pts = item.coords.map(ll => map.project(ll));
+    for (let i = 0; i < pts.length - 1; i++) {
+      for (const [ea, eb] of eSegs) {
+        if (segmentsDist(pts[i], pts[i + 1], ea, eb) <= hitRadius) return true;
+      }
+    }
+    return false;
+  }
+
+  if (item.type === 'polygon' && item.coords?.length >= 3) {
+    const ring = item.coords.map(ll => map.project(ll));
+    if (ePx.some(p => pointInPolygonPx(p, ring))) return true;
+    for (let i = 0; i < ring.length; i++) {
+      const next = ring[(i + 1) % ring.length];
+      for (const [ea, eb] of eSegs) {
+        if (segmentsDist(ring[i], next, ea, eb) <= hitRadius) return true;
+      }
+    }
+    return false;
+  }
+
+  return false;
+}
+
+/* ==================== Иконки и кастомные маркеры ==================== */
+
+function buildBuiltinMarkerCanvas(kind) {
+  const s = 56;
+  const c = document.createElement('canvas');
+  c.width = s; c.height = s;
+  const ctx = c.getContext('2d');
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  if (kind === 'army') {
+    ctx.fillStyle = '#7f1d1d';
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 3;
+    ctx.fillRect(10, 15, 36, 26);
+    ctx.strokeRect(10, 15, 36, 26);
+    ctx.beginPath();
+    ctx.moveTo(10, 15); ctx.lineTo(46, 41);
+    ctx.moveTo(46, 15); ctx.lineTo(10, 41);
+    ctx.stroke();
+  } else if (kind === 'fleet') {
+    ctx.beginPath();
+    ctx.arc(28, 28, 20, 0, Math.PI * 2);
+    ctx.fillStyle = '#0c4a6e';
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#f8fafc';
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(28, 17, 3.5, 0, Math.PI * 2);
+    ctx.moveTo(28, 21); ctx.lineTo(28, 39);
+    ctx.moveTo(21, 25); ctx.lineTo(35, 25);
+    ctx.moveTo(18, 33); ctx.quadraticCurveTo(28, 43, 38, 33);
+    ctx.stroke();
+  } else if (kind === 'fort') {
+    ctx.fillStyle = '#3f3b37';
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(14, 42); ctx.lineTo(14, 16); ctx.lineTo(20, 16);
+    ctx.lineTo(20, 21); ctx.lineTo(25, 21); ctx.lineTo(25, 16);
+    ctx.lineTo(31, 16); ctx.lineTo(31, 21); ctx.lineTo(36, 21);
+    ctx.lineTo(36, 16); ctx.lineTo(42, 16); ctx.lineTo(42, 42);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.arc(28, 28, 20, 0, Math.PI * 2);
+    ctx.fillStyle = '#9a3412';
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#f8fafc';
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(17, 17); ctx.lineTo(39, 39);
+    ctx.moveTo(39, 17); ctx.lineTo(17, 39);
+    ctx.moveTo(15, 23); ctx.lineTo(23, 15);
+    ctx.moveTo(41, 23); ctx.lineTo(33, 15);
+    ctx.stroke();
+  }
+
+  return c;
+}
+
+function loadImageElement(url) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = url;
+  });
+}
+
+async function registerTabletIcons(map) {
+  // 1. Наконечник стрелки (SDF)
   {
     const s = 48;
     const c = document.createElement('canvas');
@@ -177,45 +333,51 @@ function registerTabletIcons(map) {
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     ctx.moveTo(24, 4);
-    ctx.lineTo(42, 40);
-    ctx.lineTo(24, 32);
-    ctx.lineTo(6, 40);
+    ctx.lineTo(41, 39);
+    ctx.lineTo(24, 31);
+    ctx.lineTo(7, 39);
     ctx.closePath();
     ctx.fill();
     const img = ctx.getImageData(0, 0, s, s);
     map.addImage('tab-arrow-head', { width: s, height: s, data: new Uint8Array(img.data.buffer) }, { sdf: true, pixelRatio: 2 });
   }
 
-  // 2. Тактические маркеры (щит/значок с символом)
-  const badges = [
-    { id: 'tab-marker-army', bg: '#7f1d1d', sym: '⚔' },
-    { id: 'tab-marker-fleet', bg: '#0c4a6e', sym: '⚓' },
-    { id: 'tab-marker-fort', bg: '#44403c', sym: '♜' },
-    { id: 'tab-marker-battle', bg: '#9a3412', sym: '✦' }
-  ];
+  // 2. Маркеры из data/markers.json (сохраняя пропорции твоих PNG)
+  for (const m of tabState.markers) {
+    const imageName = `tab-marker-${m.id}`;
+    let loaded = false;
 
-  for (const b of badges) {
-    const s = 56;
-    const c = document.createElement('canvas');
-    c.width = s; c.height = s;
-    const ctx = c.getContext('2d');
+    if (m.icon) {
+      try {
+        const url = `${window.VpiMap.baseUrl}${m.icon}?v=${Date.now()}`;
+        const imgEl = await loadImageElement(url);
+        const s = 64;
+        const c = document.createElement('canvas');
+        c.width = s; c.height = s;
+        const ctx = c.getContext('2d');
+        const scale = Math.min(s / imgEl.width, s / imgEl.height);
+        const w = imgEl.width * scale;
+        const h = imgEl.height * scale;
+        ctx.drawImage(imgEl, (s - w) / 2, (s - h) / 2, w, h);
+        const data = ctx.getImageData(0, 0, s, s);
+        if (!map.hasImage(imageName)) {
+          map.addImage(imageName, { width: s, height: s, data: new Uint8Array(data.data.buffer) }, { pixelRatio: 2 });
+        }
+        tabState.markerPreviews[m.id] = c.toDataURL('image/png');
+        loaded = true;
+      } catch (e) {
+        console.warn(`Не удалось загрузить иконку ${m.icon}, используется встроенная:`, e);
+      }
+    }
 
-    ctx.beginPath();
-    ctx.arc(28, 28, 22, 0, Math.PI * 2);
-    ctx.fillStyle = b.bg;
-    ctx.fill();
-    ctx.lineWidth = 3.5;
-    ctx.strokeStyle = '#f8fafc';
-    ctx.stroke();
-
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 24px "Segoe UI Symbol", "Segoe UI", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(b.sym, 28, 29);
-
-    const img = ctx.getImageData(0, 0, s, s);
-    map.addImage(b.id, { width: s, height: s, data: new Uint8Array(img.data.buffer) }, { pixelRatio: 2 });
+    if (!loaded) {
+      const c = buildBuiltinMarkerCanvas(m.id);
+      const data = c.getContext('2d').getImageData(0, 0, c.width, c.height);
+      if (!map.hasImage(imageName)) {
+        map.addImage(imageName, { width: c.width, height: c.height, data: new Uint8Array(data.data.buffer) }, { pixelRatio: 2 });
+      }
+      tabState.markerPreviews[m.id] = c.toDataURL('image/png');
+    }
   }
 }
 
@@ -232,6 +394,7 @@ function ensureTabletLayers(map) {
   map.addSource('vpi-tab-markers', { type: 'geojson', data: empty });
   map.addSource('vpi-tab-texts', { type: 'geojson', data: empty });
   map.addSource('vpi-tab-preview', { type: 'geojson', data: empty });
+  map.addSource('vpi-tab-preview-head', { type: 'geojson', data: empty });
 
   // Полупрозрачные зоны / котлы
   map.addLayer({
@@ -240,7 +403,7 @@ function ensureTabletLayers(map) {
     source: 'vpi-tab-polys',
     paint: {
       'fill-color': ['get', 'color'],
-      'fill-opacity': 0.24
+      'fill-opacity': 0.22
     }
   });
 
@@ -252,36 +415,20 @@ function ensureTabletLayers(map) {
     paint: {
       'line-color': ['get', 'color'],
       'line-width': ['get', 'width'],
-      'line-opacity': 0.9
+      'line-opacity': 0.92
     }
   });
 
-  // Сплошные линии (кисть, стрелки, сплошной фронт)
+  // Линии (кисть, свободная стрелка, ломаная)
   map.addLayer({
-    id: 'vpi-tab-lines-solid',
+    id: 'vpi-tab-lines-layer',
     type: 'line',
     source: 'vpi-tab-lines',
-    filter: ['!=', ['get', 'dashed'], true],
     layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: {
       'line-color': ['get', 'color'],
       'line-width': ['get', 'width'],
-      'line-opacity': 0.94
-    }
-  });
-
-  // Пунктирные линии фронта
-  map.addLayer({
-    id: 'vpi-tab-lines-dashed',
-    type: 'line',
-    source: 'vpi-tab-lines',
-    filter: ['==', ['get', 'dashed'], true],
-    layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: {
-      'line-color': ['get', 'color'],
-      'line-width': ['get', 'width'],
-      'line-dasharray': [2.4, 1.8],
-      'line-opacity': 0.94
+      'line-opacity': 0.95
     }
   });
 
@@ -312,7 +459,7 @@ function ensureTabletLayers(map) {
     source: 'vpi-tab-markers',
     layout: {
       'icon-image': ['concat', 'tab-marker-', ['get', 'kind']],
-      'icon-size': 0.95,
+      'icon-size': 1.0,
       'icon-allow-overlap': true,
       'icon-ignore-placement': true
     }
@@ -333,11 +480,11 @@ function ensureTabletLayers(map) {
     paint: {
       'text-color': ['get', 'color'],
       'text-halo-color': 'rgba(16, 18, 22, 0.92)',
-      'text-halo-width': 2
+      'text-halo-width': 1.8
     }
   });
 
-  // Живой предпросмотр при рисовании
+  // Живой предпросмотр при рисовании и росчерке ластика
   map.addLayer({
     id: 'vpi-tab-preview-layer',
     type: 'line',
@@ -345,9 +492,25 @@ function ensureTabletLayers(map) {
     layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: {
       'line-color': ['get', 'color'],
-      'line-width': 3,
-      'line-dasharray': [2, 1.5],
-      'line-opacity': 0.85
+      'line-width': ['get', 'width'],
+      'line-opacity': 0.8
+    }
+  });
+
+  map.addLayer({
+    id: 'vpi-tab-preview-head-layer',
+    type: 'symbol',
+    source: 'vpi-tab-preview-head',
+    layout: {
+      'icon-image': 'tab-arrow-head',
+      'icon-size': ['get', 'size'],
+      'icon-rotate': ['get', 'bearing'],
+      'icon-rotation-alignment': 'map',
+      'icon-allow-overlap': true,
+      'icon-ignore-placement': true
+    },
+    paint: {
+      'icon-color': ['get', 'color']
     }
   });
 
@@ -361,9 +524,9 @@ function renderTabletLayers() {
   const vis = tabState.visible ? 'visible' : 'none';
   for (const id of [
     'vpi-tab-poly-fill', 'vpi-tab-poly-outline',
-    'vpi-tab-lines-solid', 'vpi-tab-lines-dashed',
-    'vpi-tab-heads-layer', 'vpi-tab-markers-layer',
-    'vpi-tab-texts-layer', 'vpi-tab-preview-layer'
+    'vpi-tab-lines-layer', 'vpi-tab-heads-layer',
+    'vpi-tab-markers-layer', 'vpi-tab-texts-layer',
+    'vpi-tab-preview-layer', 'vpi-tab-preview-head-layer'
   ]) {
     if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis);
   }
@@ -378,8 +541,7 @@ function renderTabletLayers() {
     const props = {
       id: item.id,
       color: item.color || '#e0483e',
-      width: item.width || 3.5,
-      dashed: !!item.dashed
+      width: item.width || 3.5
     };
 
     if (item.type === 'polygon' && item.coords?.length >= 3) {
@@ -396,46 +558,27 @@ function renderTabletLayers() {
         geometry: { type: 'LineString', coordinates: item.coords }
       });
     } else if (item.type === 'arrow' && item.coords?.length >= 2) {
-      const p1 = item.coords[0];
-      const p2 = item.coords[1];
       lines.push({
         type: 'Feature',
-        properties: { ...props, dashed: false },
-        geometry: { type: 'LineString', coordinates: [p1, p2] }
+        properties: props,
+        geometry: { type: 'LineString', coordinates: item.coords }
       });
+      const tip = item.coords[item.coords.length - 1];
       heads.push({
         type: 'Feature',
         properties: {
           id: item.id,
           color: props.color,
           size: 0.55 + (props.width / 10),
-          bearing: computeArrowBearing(map, p1, p2)
-        },
-        geometry: { type: 'Point', coordinates: p2 }
-      });
-    } else if (item.type === 'curved_arrow' && item.coords?.length === 3) {
-      const curve = quadraticBezier(item.coords[0], item.coords[1], item.coords[2], 28);
-      lines.push({
-        type: 'Feature',
-        properties: { ...props, dashed: false },
-        geometry: { type: 'LineString', coordinates: curve }
-      });
-      const tip = curve[curve.length - 1];
-      const prev = curve[curve.length - 3] || curve[curve.length - 2];
-      heads.push({
-        type: 'Feature',
-        properties: {
-          id: item.id,
-          color: props.color,
-          size: 0.55 + (props.width / 10),
-          bearing: computeArrowBearing(map, prev, tip)
+          bearing: computeArrowBearingFromPath(map, item.coords)
         },
         geometry: { type: 'Point', coordinates: tip }
       });
     } else if (item.type === 'marker' && item.coord) {
+      const validKind = tabState.markers.some(m => m.id === item.kind) ? item.kind : tabState.markers[0].id;
       markers.push({
         type: 'Feature',
-        properties: { id: item.id, kind: item.kind || 'army' },
+        properties: { id: item.id, kind: validKind },
         geometry: { type: 'Point', coordinates: item.coord }
       });
     } else if (item.type === 'text' && item.coord && item.text) {
@@ -445,7 +588,7 @@ function renderTabletLayers() {
           id: item.id,
           text: item.text,
           color: props.color,
-          fontSize: 12 + Math.round(props.width)
+          fontSize: 11 + Math.round(props.width)
         },
         geometry: { type: 'Point', coordinates: item.coord }
       });
@@ -465,40 +608,61 @@ function renderDraftPreview() {
   const map = tabState.map;
   if (!map || !tabState.layersReady) return;
 
-  const src = map.getSource('vpi-tab-preview');
+  const lineSrc = map.getSource('vpi-tab-preview');
+  const headSrc = map.getSource('vpi-tab-preview-head');
   const pts = tabState.draftPts;
   const cur = tabState.cursorLngLat;
 
   if (!pts.length) {
-    src.setData({ type: 'FeatureCollection', features: [] });
+    lineSrc.setData({ type: 'FeatureCollection', features: [] });
+    headSrc.setData({ type: 'FeatureCollection', features: [] });
     return;
   }
 
   let coords = [...pts];
-  if (cur && !tabState.isFreehandDown) {
-    if (tabState.tool === 'curved_arrow' && pts.length === 2) {
-      coords = quadraticBezier(pts[0], pts[1], cur, 24);
-    } else {
-      coords.push(cur);
-    }
+  if (cur && !tabState.isDraggingStroke) {
+    coords.push(cur);
     if (tabState.tool === 'polygon' && coords.length >= 3) {
       coords.push(coords[0]);
     }
   }
 
   if (coords.length < 2) {
-    src.setData({ type: 'FeatureCollection', features: [] });
+    lineSrc.setData({ type: 'FeatureCollection', features: [] });
+    headSrc.setData({ type: 'FeatureCollection', features: [] });
     return;
   }
 
-  src.setData({
+  const isEraser = tabState.tool === 'eraser';
+  lineSrc.setData({
     type: 'FeatureCollection',
     features: [{
       type: 'Feature',
-      properties: { color: tabState.color },
+      properties: {
+        color: isEraser ? '#ff5c5c' : tabState.color,
+        width: isEraser ? 4 : tabState.width
+      },
       geometry: { type: 'LineString', coordinates: coords }
     }]
   });
+
+  if (tabState.tool === 'arrow') {
+    const tip = coords[coords.length - 1];
+    headSrc.setData({
+      type: 'FeatureCollection',
+      features: [{
+        type: 'Feature',
+        properties: {
+          color: tabState.color,
+          size: 0.55 + (tabState.width / 10),
+          bearing: computeArrowBearingFromPath(map, coords)
+        },
+        geometry: { type: 'Point', coordinates: tip }
+      }]
+    });
+  } else {
+    headSrc.setData({ type: 'FeatureCollection', features: [] });
+  }
 }
 
 /* ==================== Обработка рисования и ластика ==================== */
@@ -512,7 +676,6 @@ function commitDraftPolyline() {
       type: 'line',
       color: tabState.color,
       width: tabState.width,
-      dashed: tabState.dashed,
       coords: [...pts]
     });
     saveToStorage();
@@ -536,10 +699,10 @@ function openTextPopover(screenPt, lngLat) {
   const pop = document.createElement('div');
   pop.id = 'map-text-popover';
   pop.className = 'map-text-popover';
-  pop.style.left = `${Math.min(window.innerWidth - 260, Math.max(12, screenPt.x))}px`;
-  pop.style.top = `${Math.min(window.innerHeight - 54, Math.max(12, screenPt.y - 18))}px`;
+  pop.style.left = `${Math.min(window.innerWidth - 230, Math.max(10, screenPt.x))}px`;
+  pop.style.top = `${Math.min(window.innerHeight - 46, Math.max(10, screenPt.y - 16))}px`;
   pop.innerHTML = `
-    <input id="map-text-input" type="text" placeholder="Заметка (например: 2-й корпус)..." maxlength="60" />
+    <input id="map-text-input" type="text" placeholder="Заметка..." maxlength="60" />
     <button id="map-text-ok" class="primary-btn">ОК</button>
   `;
   document.body.appendChild(pop);
@@ -576,32 +739,16 @@ function closeTextPopover() {
   document.getElementById('map-text-popover')?.remove();
 }
 
-function eraseAtPoint(point) {
-  const map = tabState.map;
-  const bbox = [
-    [point.x - 8, point.y - 8],
-    [point.x + 8, point.y + 8]
-  ];
-  const layers = [
-    'vpi-tab-markers-layer',
-    'vpi-tab-texts-layer',
-    'vpi-tab-heads-layer',
-    'vpi-tab-lines-solid',
-    'vpi-tab-lines-dashed',
-    'vpi-tab-poly-outline',
-    'vpi-tab-poly-fill'
-  ].filter(id => map.getLayer(id));
-
-  const hits = map.queryRenderedFeatures(bbox, { layers });
-  if (!hits.length) return;
-
-  const targetId = hits[0].properties?.id;
-  if (targetId == null) return;
-
-  pushHistory();
-  tabState.items = tabState.items.filter(it => String(it.id) !== String(targetId));
-  saveToStorage();
-  renderTabletLayers();
+function applyEraserSweep() {
+  const beforeLen = tabState.items.length;
+  if (!beforeLen) return;
+  tabState.items = tabState.items.filter(
+    item => !doesStrokeIntersectItem(tabState.map, tabState.draftPts, item)
+  );
+  if (tabState.items.length < beforeLen) {
+    tabState.eraserChanged = true;
+    renderTabletLayers();
+  }
 }
 
 /* ==================== Обмен планами (JSON и ссылка #plan=) ==================== */
@@ -665,11 +812,9 @@ async function copyShareLink() {
     return;
   }
 
-  // Компактная упаковка для минимальной длины URL
   const compact = tabState.items.map(it => {
     const roundPt = (p) => [Number(p[0].toFixed(4)), Number(p[1].toFixed(4))];
     const out = { t: it.type, c: it.color, w: it.width };
-    if (it.dashed) out.d = 1;
     if (it.kind) out.k = it.kind;
     if (it.text) out.txt = it.text;
     if (it.coord) out.p = roundPt(it.coord);
@@ -681,7 +826,7 @@ async function copyShareLink() {
   const fullUrl = `${window.location.origin}${window.location.pathname}#plan=${encoded}`;
 
   if (fullUrl.length > 6500) {
-    showToast('План слишком подробный для ссылки — скачиваем .json файл для Discord.', 3800);
+    showToast('План слишком подробный для ссылки — скачиваем .json файл для Discord.', 3600);
     exportPlanJson();
     return;
   }
@@ -710,14 +855,13 @@ function checkUrlHashPlan() {
       type: c.t,
       color: c.c,
       width: c.w || 3.5,
-      dashed: !!c.d,
       kind: c.k,
       text: c.txt,
       coord: c.p,
       coords: c.pts
     }));
     saveToStorage();
-    showToast(`Загружен тактический план из ссылки (${tabState.items.length} эл.).`, 3400);
+    showToast(`Загружен план из ссылки (${tabState.items.length} эл.).`, 3000);
   } catch (e) {
     console.warn('Не удалось прочитать план из URL:', e);
   }
@@ -730,7 +874,6 @@ async function captureHighResMapCanvas() {
   const origDpr = window.devicePixelRatio || 1;
   const targetDpr = Math.max(2, origDpr);
 
-  // Временно повышаем DPR рендера MapLibre для чёткого 2x снимка без UI
   let boosted = false;
   if (origDpr < 2) {
     try {
@@ -813,16 +956,16 @@ function showScreenshotModal(canvas) {
     try {
       const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-      btn.textContent = '✓ Скопировано! Жмите Ctrl+V в Discord';
+      btn.textContent = '✓ Скопировано! Жмите Ctrl+V';
       showToast('Картинка в буфере обмена — вставьте в Discord через Ctrl+V.');
-    } catch (err) {
+    } catch {
       showToast('Браузер заблокировал буфер обмена — используйте «Скачать PNG».', 3400);
     }
   });
 }
 
 async function takeFullScreenshot() {
-  showToast('Формирую снимок в высоком разрешении...', 1200);
+  showToast('Формирую снимок 2x...', 1000);
   const fullCanvas = await captureHighResMapCanvas();
   showScreenshotModal(fullCanvas);
 }
@@ -869,7 +1012,7 @@ function startCropScreenshot() {
     box.style.height = `${h}px`;
   });
 
-  overlay.addEventListener('mouseup', async (e) => {
+  overlay.addEventListener('mouseup', async () => {
     if (!box) return;
     const rect = box.getBoundingClientRect();
     cleanup();
@@ -879,7 +1022,7 @@ function startCropScreenshot() {
       return;
     }
 
-    showToast('Вырезаю фрагмент в высоком разрешении...', 1200);
+    showToast('Вырезаю фрагмент 2x...', 1000);
     const fullCanvas = await captureHighResMapCanvas();
     const mapRect = tabState.map.getCanvas().getBoundingClientRect();
     const scaleX = fullCanvas.width / mapRect.width;
@@ -900,6 +1043,16 @@ function startCropScreenshot() {
 
 /* ==================== UI и события взаимодействия ==================== */
 
+function setUiHidden(hidden) {
+  document.body.classList.toggle('ui-hidden', hidden);
+  const restoreBtn = document.getElementById('btn-restore-ui');
+  if (restoreBtn) restoreBtn.classList.toggle('hidden', !hidden);
+  if (hidden) {
+    document.getElementById('shot-menu')?.classList.add('hidden');
+    document.getElementById('btn-dock-shot')?.classList.remove('active');
+  }
+}
+
 function mountTabletUI() {
   let dock = document.getElementById('tool-dock');
   if (!dock) {
@@ -918,8 +1071,18 @@ function mountTabletUI() {
   const btnShot = document.createElement('button');
   btnShot.id = 'btn-dock-shot';
   btnShot.className = 'dock-btn';
-  btnShot.textContent = '📸 Скриншот';
+  btnShot.textContent = '📸 Скрин';
   dock.appendChild(btnShot);
+
+  const btnHideUi = document.createElement('button');
+  btnHideUi.id = 'btn-dock-hide-ui';
+  btnHideUi.className = 'dock-btn';
+  btnHideUi.title = 'Скрыть весь интерфейс (клавиша H)';
+  btnHideUi.textContent = '👁 Без UI';
+  dock.appendChild(btnHideUi);
+
+  btnHideUi.addEventListener('click', () => setUiHidden(true));
+  document.getElementById('btn-restore-ui')?.addEventListener('click', () => setUiHidden(false));
 
   // Панель тактического планшета
   const panel = document.createElement('section');
@@ -947,13 +1110,15 @@ function mountTabletUI() {
         <button class="mini-pill" data-width="2">Тонк.</button>
         <button class="mini-pill active" data-width="3.5">Сред.</button>
         <button class="mini-pill" data-width="6">Толст.</button>
-        <button id="btn-tab-dash" class="mini-pill" title="Пунктир для линии фронта">Пунктир</button>
       </div>
     </div>
 
     <div id="marker-picker" class="marker-picker hidden">
-      ${MARKER_TYPES.map((m, i) => `
-        <button class="marker-opt ${i === 0 ? 'active' : ''}" data-mkind="${m.id}">${m.label}</button>
+      ${tabState.markers.map((m, i) => `
+        <button class="marker-opt ${i === 0 ? 'active' : ''}" data-mkind="${m.id}">
+          <img src="${tabState.markerPreviews[m.id] || ''}" alt="${m.label}" />
+          <span>${m.label}</span>
+        </button>
       `).join('')}
     </div>
 
@@ -971,7 +1136,7 @@ function mountTabletUI() {
 
     <div class="tab-share-row">
       <button id="btn-tab-link" class="secondary-btn">🔗 Ссылка</button>
-      <button id="btn-tab-export" class="secondary-btn">⬇ Экспорт .json</button>
+      <button id="btn-tab-export" class="secondary-btn">⬇ .json</button>
       <button id="btn-tab-import" class="secondary-btn">⬆ Импорт</button>
       <input id="input-tab-file" type="file" accept=".json,application/json" class="hidden" />
     </div>
@@ -985,11 +1150,11 @@ function mountTabletUI() {
   shotMenu.innerHTML = `
     <button id="btn-shot-full" class="secondary-btn">
       <span>🖥️ Весь текущий экран</span>
-      <small>В высоком качестве 2x без кнопок интерфейса</small>
+      <small>Качество 2x без кнопок интерфейса</small>
     </button>
     <button id="btn-shot-crop" class="secondary-btn">
       <span>✂️ Выделить область рамкой</span>
-      <small>Вырезать нужный участок карты для Discord</small>
+      <small>Вырезать фрагмент карты для Discord</small>
     </button>
   `;
   document.body.appendChild(shotMenu);
@@ -1018,13 +1183,18 @@ function mountTabletUI() {
 
   btnTablet.addEventListener('click', () => setTabletOpen(!tabState.open));
 
-  // Если игрок нажал на Маршрут/Линейку, закрываем планшет
   document.getElementById('btn-dock-route')?.addEventListener('click', () => {
     if (tabState.open) setTabletOpen(false);
+    shotMenu.classList.add('hidden');
+    btnShot.classList.remove('active');
   });
 
   btnShot.addEventListener('click', () => {
     const opening = shotMenu.classList.contains('hidden');
+    if (opening) {
+      if (tabState.open) setTabletOpen(false);
+      window.VpiRouting?.deactivate();
+    }
     shotMenu.classList.toggle('hidden', !opening);
     btnShot.classList.toggle('active', opening);
   });
@@ -1068,16 +1238,12 @@ function mountTabletUI() {
     panel.querySelectorAll('.swatch-btn').forEach(b => b.classList.remove('active'));
   });
 
-  // Толщина и пунктир
+  // Толщина
   panel.querySelectorAll('[data-width]').forEach(btn => {
     btn.addEventListener('click', () => {
       tabState.width = Number(btn.dataset.width);
       panel.querySelectorAll('[data-width]').forEach(b => b.classList.toggle('active', b === btn));
     });
-  });
-  document.getElementById('btn-tab-dash').addEventListener('click', (e) => {
-    tabState.dashed = !tabState.dashed;
-    e.currentTarget.classList.toggle('active', tabState.dashed);
   });
 
   // Выбор маркера
@@ -1137,15 +1303,18 @@ function mountTabletUI() {
     }
   });
 
-  // Горячие клавиши Ctrl+Z / Ctrl+Y / Enter / Esc
+  // Горячие клавиши через e.code (работает и на RU, и на EN раскладке)
   window.addEventListener('keydown', (e) => {
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+
+    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') {
       e.preventDefault();
       if (e.shiftKey) redo(); else undo();
-    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+    } else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyY') {
       e.preventDefault();
       redo();
+    } else if (!e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyH') {
+      setUiHidden(!document.body.classList.contains('ui-hidden'));
     } else if (tabState.open && e.key === 'Enter' && tabState.draftPts.length) {
       commitDraftPolyline();
     } else if (tabState.open && e.key === 'Escape') {
@@ -1160,13 +1329,21 @@ function setupCanvasDrawing(map) {
   let downScreenPt = null;
 
   map.on('mousedown', (e) => {
-    if (!tabState.open || e.originalEvent.button !== 0) return;
+    if (!tabState.open || document.body.classList.contains('ui-hidden') || e.originalEvent.button !== 0) return;
     downScreenPt = e.point;
 
-    if (tabState.tool === 'brush') {
-      tabState.isFreehandDown = true;
+    if (tabState.tool === 'brush' || tabState.tool === 'arrow') {
+      tabState.isDraggingStroke = true;
       tabState.draftPts = [[e.lngLat.lng, e.lngLat.lat]];
       map.dragPan.disable();
+      renderDraftPreview();
+    } else if (tabState.tool === 'eraser') {
+      tabState.isDraggingStroke = true;
+      tabState.eraserSnapshot = JSON.stringify(tabState.items);
+      tabState.eraserChanged = false;
+      tabState.draftPts = [[e.lngLat.lng, e.lngLat.lat]];
+      map.dragPan.disable();
+      applyEraserSweep();
       renderDraftPreview();
     }
   });
@@ -1175,9 +1352,15 @@ function setupCanvasDrawing(map) {
     tabState.cursorLngLat = [e.lngLat.lng, e.lngLat.lat];
     if (!tabState.open) return;
 
-    if (tabState.isFreehandDown && tabState.tool === 'brush') {
-      tabState.draftPts.push([e.lngLat.lng, e.lngLat.lat]);
-      renderDraftPreview();
+    if (tabState.isDraggingStroke) {
+      if (tabState.tool === 'brush' || tabState.tool === 'arrow') {
+        tabState.draftPts.push([e.lngLat.lng, e.lngLat.lat]);
+        renderDraftPreview();
+      } else if (tabState.tool === 'eraser') {
+        tabState.draftPts.push([e.lngLat.lng, e.lngLat.lat]);
+        applyEraserSweep();
+        renderDraftPreview();
+      }
     } else if (tabState.draftPts.length) {
       renderDraftPreview();
     }
@@ -1186,18 +1369,17 @@ function setupCanvasDrawing(map) {
   map.on('mouseup', (e) => {
     if (!tabState.open || e.originalEvent.button !== 0) return;
 
-    // Завершение свободной кисти
-    if (tabState.isFreehandDown && tabState.tool === 'brush') {
-      tabState.isFreehandDown = false;
+    if (tabState.isDraggingStroke && (tabState.tool === 'brush' || tabState.tool === 'arrow')) {
+      tabState.isDraggingStroke = false;
       map.dragPan.enable();
       if (tabState.draftPts.length >= 2) {
         pushHistory();
         tabState.items.push({
           id: Date.now() + Math.random(),
-          type: 'brush',
+          type: tabState.tool,
           color: tabState.color,
           width: tabState.width,
-          coords: simplifyCoords(tabState.draftPts, 0.0012)
+          coords: simplifyCoords(tabState.draftPts, 0.0009)
         });
         saveToStorage();
       }
@@ -1206,16 +1388,28 @@ function setupCanvasDrawing(map) {
       return;
     }
 
-    // Если игрок перетаскивал карту (> 5 px), не ставим точку
+    if (tabState.isDraggingStroke && tabState.tool === 'eraser') {
+      tabState.isDraggingStroke = false;
+      map.dragPan.enable();
+      applyEraserSweep();
+      if (tabState.eraserChanged && tabState.eraserSnapshot) {
+        pushHistory(tabState.eraserSnapshot);
+        saveToStorage();
+      }
+      tabState.eraserSnapshot = null;
+      tabState.eraserChanged = false;
+      tabState.draftPts = [];
+      renderTabletLayers();
+      return;
+    }
+
     if (downScreenPt && Math.hypot(e.point.x - downScreenPt.x, e.point.y - downScreenPt.y) > 5) {
       return;
     }
 
     const pt = [e.lngLat.lng, e.lngLat.lat];
 
-    if (tabState.tool === 'eraser') {
-      eraseAtPoint(e.point);
-    } else if (tabState.tool === 'marker') {
+    if (tabState.tool === 'marker') {
       pushHistory();
       tabState.items.push({
         id: Date.now() + Math.random(),
@@ -1227,54 +1421,21 @@ function setupCanvasDrawing(map) {
       renderTabletLayers();
     } else if (tabState.tool === 'text') {
       openTextPopover(e.point, e.lngLat);
-    } else if (tabState.tool === 'arrow') {
-      tabState.draftPts.push(pt);
-      if (tabState.draftPts.length === 2) {
-        pushHistory();
-        tabState.items.push({
-          id: Date.now() + Math.random(),
-          type: 'arrow',
-          color: tabState.color,
-          width: tabState.width,
-          coords: [...tabState.draftPts]
-        });
-        tabState.draftPts = [];
-        saveToStorage();
-      }
-      renderTabletLayers();
-    } else if (tabState.tool === 'curved_arrow') {
-      tabState.draftPts.push(pt);
-      if (tabState.draftPts.length === 3) {
-        pushHistory();
-        tabState.items.push({
-          id: Date.now() + Math.random(),
-          type: 'curved_arrow',
-          color: tabState.color,
-          width: tabState.width,
-          coords: [...tabState.draftPts]
-        });
-        tabState.draftPts = [];
-        saveToStorage();
-      }
-      renderTabletLayers();
     } else if (tabState.tool === 'line' || tabState.tool === 'polygon') {
       tabState.draftPts.push(pt);
       renderDraftPreview();
     }
   });
 
-  // Двойной клик завершает линию фронта или полигон
   map.on('dblclick', (e) => {
     if (!tabState.open) return;
     if (tabState.tool === 'line' || tabState.tool === 'polygon') {
       e.preventDefault();
-      // Убираем дублирующую точку от второго клика
       if (tabState.draftPts.length > 2) tabState.draftPts.pop();
       commitDraftPolyline();
     }
   });
 
-  // Правый клик отменяет текущий недорисованный эскиз
   map.on('contextmenu', (e) => {
     if (!tabState.open || !tabState.draftPts.length) return;
     e.preventDefault();
@@ -1293,19 +1454,32 @@ async function initTablet() {
   const map = window.VpiMap.appState.map;
   tabState.map = map;
 
+  try {
+    const res = await fetch(`${window.VpiMap.baseUrl}data/markers.json?v=${Date.now()}`, { cache: 'no-cache' });
+    if (res.ok) {
+      const cfg = await res.json();
+      if (Array.isArray(cfg?.markers) && cfg.markers.length) {
+        tabState.markers = cfg.markers;
+        tabState.markerKind = cfg.markers[0].id;
+      }
+    }
+  } catch {
+    // Используем встроенные маркеры
+  }
+
   loadFromStorage();
   checkUrlHashPlan();
-  mountTabletUI();
 
-  const attach = () => {
-    registerTabletIcons(map);
+  const attach = async () => {
+    await registerTabletIcons(map);
     ensureTabletLayers(map);
+    mountTabletUI();
     setupCanvasDrawing(map);
     renderTabletLayers();
   };
 
   if (map.isStyleLoaded()) {
-    attach();
+    await attach();
   } else {
     map.once('load', attach);
   }
